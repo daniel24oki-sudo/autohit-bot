@@ -16,7 +16,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip source and inspect
+      - name: Unzip source, patch distanceTo bug and inspect
         shell: bash
         run: |
           set -euo pipefail
@@ -29,8 +29,34 @@ jobs:
           mkdir -p work
           unzip -oq "$ZIP_FILE" -d work
 
-          echo "=== Zawartość zipa ==="
-          find work -maxdepth 4
+          TARGET_JAVA=$(find work -path "*/pl/autohit/AutoHitMod.java" | head -n 1 || true)
+          if [ -n "$TARGET_JAVA" ]; then
+            echo "Patching: $TARGET_JAVA"
+            python3 - "$TARGET_JAVA" <<'PY'
+from pathlib import Path
+import re, sys
+
+p = Path(sys.argv[1])
+src = p.read_text(encoding="utf-8")
+old = "double mobDist = target.map(player::distanceTo).orElse(Double.MAX_VALUE);"
+new = "double mobDist = target.map(e -> (double) player.distanceTo(e)).orElse(Double.MAX_VALUE);"
+if old in src:
+    p.write_text(src.replace(old, new, 1), encoding="utf-8")
+    print("Patched exact line.")
+else:
+    patched, count = re.subn(
+        r"double\s+mobDist\s*=\s*target\.map\(player::distanceTo\)\.orElse\(Double\.MAX_VALUE\)\s*;",
+        "double mobDist = target.map(e -> (double) player.distanceTo(e)).orElse(Double.MAX_VALUE);",
+        src,
+        count=1,
+    )
+    if count:
+        p.write_text(patched, encoding="utf-8")
+        print("Patched regex line.")
+    else:
+        print("Target line not found (already patched or changed).")
+PY
+          fi
 
           GRADLE_FILE=$(find work -name "build.gradle" -o -name "build.gradle.kts" | head -n 1 || true)
           if [ -n "$GRADLE_FILE" ]; then
