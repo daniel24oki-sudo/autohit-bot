@@ -39,7 +39,7 @@ import re, sys
 p = Path(sys.argv[1])
 src = p.read_text(encoding="utf-8")
 old = "double mobDist = target.map(player::distanceTo).orElse(Double.MAX_VALUE);"
-new = "double mobDist = target.map(e -> (double) player.distanceTo(e)).orElse(Double.MAX_VALUE);"
+new = "Float mobDist = target.map(e -> (double) player.distanceTo(e)).orElse(Float.MAX_VALUE);"
 if old in src:
     p.write_text(src.replace(old, new, 1), encoding="utf-8")
     print("Patched exact line.")
